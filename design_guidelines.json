@@ -1,0 +1,192 @@
+{
+  "app_name": "FindIt",
+  "personality": "1 iOS-Native Clean (fused with Glass / Luxe surfaces)",
+  "personality_one_liner": "A lightning-fast, privacy-first command center that feels like native Apple Spotlight infused with Arc Browser's premium, tactile dark mode.",
+  "color": {
+    "surface": "#0A0A0A",
+    "onSurface": "#FFFFFF",
+    "surfaceSecondary": "#1A1A1A",
+    "onSurfaceSecondary": "#A3A3A3",
+    "surfaceTertiary": "#262626",
+    "onSurfaceTertiary": "#8A8A8A",
+    "surfaceInverse": "#FFFFFF",
+    "onSurfaceInverse": "#0A0A0A",
+    "brand": "#FF6B4A",
+    "brandPrimary": "#FF6B4A",
+    "onBrandPrimary": "#1A0B07",
+    "brandSecondary": "#CC553B",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#3D1F18",
+    "onBrandTertiary": "#FFB5A3",
+    "success": "#34C759",
+    "onSuccess": "#002B0F",
+    "warning": "#FF9F0A",
+    "onWarning": "#331E00",
+    "error": "#FF453A",
+    "onError": "#4D0A06",
+    "info": "#64D2FF",
+    "onInfo": "#00324D",
+    "border": "#262626",
+    "borderStrong": "#404040",
+    "divider": "#1F1F1F",
+    "light_mode_overrides": {
+      "surface": "#FFFFFF",
+      "onSurface": "#0A0A0A",
+      "surfaceSecondary": "#F5F5F5",
+      "onSurfaceSecondary": "#666666",
+      "surfaceTertiary": "#EAEAEA",
+      "onSurfaceTertiary": "#8A8A8A",
+      "surfaceInverse": "#0A0A0A",
+      "onSurfaceInverse": "#FFFFFF",
+      "brandTertiary": "#FFE6E0",
+      "onBrandTertiary": "#D94524",
+      "border": "#E5E5E5",
+      "borderStrong": "#CCCCCC",
+      "divider": "#F0F0F0"
+    }
+  },
+  "typography": {
+    "displayFontFamily": "Geist",
+    "textFontFamily": "Geist",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous vertical breathing room for readability. Use 'md' (12px) minimum for gaps between chips and 'lg' (16px) for section margins.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 8,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "1",
+  "navigation": "stack_only",
+  "icon_set": "Feather",
+  "glassmorphism": {
+    "enabled": "true",
+    "do's": [
+      "Use 'expo-blur' heavily on the sticky search bar at the top of the Home / Search Results screens.",
+      "Apply glass effect to the bottom sheet handle/header when revealing File Details.",
+      "Use subtle glass over a tinted surfaceTertiary backdrop for floating actions (like 'Sort' or 'Filter' fabs)."
+    ],
+    "dont's": [
+      "Do not blur individual list rows or file cards. Use solid surfaceSecondary for those to maintain performance during fuzzy search.",
+      "Do not apply glass effects over purely dark backgrounds where the blur won't be visible (ensure a tint or gradient is behind it)."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-blur",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceTertiary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Onboarding",
+      "purpose": "Sells the privacy-first, offline nature of the app with a premium cinematic introduction.",
+      "states": {
+        "loading": "Centered spinner over the dark aesthetic backdrop.",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Full-bleed abstract background image. A gradient scrim from top (transparent) to bottom (100% surface) covers the lower 50%. Text and primary CTA (brandPrimary pill button) are anchored safely at the bottom in the thumb zone."
+    },
+    {
+      "name": "Home",
+      "purpose": "The central hub. Immediately focuses on the search bar while offering quick access to collections and recents.",
+      "states": {
+        "loading": "Skeleton rows for recent files.",
+        "empty": "Illustration indicating 'No files indexed yet' with a CTA to scan device.",
+        "error": "Message 'Failed to read storage permissions' with a Retry button."
+      },
+      "layout": "A persistent, frosted glass Search Bar anchored at the top (accounting for safe area). Below it, a horizontally scrolling row of filter chips (pill radius, surfaceTertiary). Then a 2-column grid for 'Smart Collections' (Screenshots, PDFs, etc.). Followed by a vertical list of 'Recently Opened' file cards. The Search Bar remains sticky when scrolling."
+    },
+    {
+      "name": "Search Results",
+      "purpose": "Displays live, fuzzy-matched results instantly as the user types.",
+      "states": {
+        "loading": "Subtle top progress bar or spinner adjacent to search input.",
+        "empty": "Centered minimalist document box illustration with 'No matching files found. Try different keywords.'",
+        "error": "Read permission error prompt."
+      },
+      "layout": "The same frosted Search Bar at the top (keyboard open). Filter chips horizontally below it. A flat vertical list for results. Each 'File Card' has a left-aligned icon (tinted surfaceTertiary background), File Name (base font, medium weight), OCR snippet highlighting the search term in brandPrimary, and metadata (folder, date) at the bottom. No gaps between cards, use hairline 'divider' borders."
+    },
+    {
+      "name": "File Details",
+      "purpose": "Presents comprehensive metadata and actions for a specific file without leaving context.",
+      "states": {
+        "loading": "Skeleton preview image.",
+        "empty": "N/A",
+        "error": "File moved or deleted error state."
+      },
+      "layout": "Implemented as a full-screen or 90% `@gorhom/bottom-sheet`. Large square preview image at the top. File name (xl font) below it. A row of action icon buttons (Open, Share, Favorite). Below actions, structured key-value rows for Metadata (Size, Path, Modified Date). A tag row for organizing."
+    },
+    {
+      "name": "Settings",
+      "purpose": "Manages privacy, indexing, themes, and storage folders.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Standard iOS/Material 3 hybrid list format. Rows have 'md' horizontal padding. Each setting row has a left icon in a 'brandTertiary' tinted square, title, and right chevron or toggle switch. Grouped in 'surfaceSecondary' cards with 'md' radius."
+    }
+  ],
+  "components": {
+    "SearchBar": "Frosted blur background, pill-shaped. Left Search icon, right 'clear' icon. Placeholder text 'Search anything you've saved...' in onSurfaceSecondary.",
+    "FileCard": "Horizontal layout. 44x44pt icon container on left. Middle section: Title, OCR Snippet (1-line truncated), Path/Date (sm text). Chevron right.",
+    "CollectionTile": "1/2 screen width minus padding. 'surfaceSecondary' background, 'md' radius, subtle shadow 1. Top left icon, bottom left Title and file count.",
+    "FilterChip": "Pill shape (radius 999). Inactive: 'surfaceTertiary' background, 'onSurfaceSecondary' text. Active: 'surfaceInverse' background, 'onSurfaceInverse' text.",
+    "TagPill": "Small pill. 'brandTertiary' background, 'onBrandTertiary' text. # prefix.",
+    "SettingsRow": "Flex-row, space-between. Left side: tinted icon container + Title. Right side: Switch or Chevron."
+  },
+  "images": {
+    "onboarding_hero": {
+      "url": "https://images.unsplash.com/photo-1517241034903-9a4c3ab12f00?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhcmslMjBhZXN0aGV0aWMlMjBnZW9tZXRyeSUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzgyNzYxMzI2fDA&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1517241034903-9a4c3ab12f00?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjd8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhcmslMjBhZXN0aGV0aWMlMjBnZW9tZXRyeSUyMGJhY2tncm91bmR8ZW58MHx8fHwxNzgyNzYxMzI2fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract dark geometry background for welcome screen"
+    },
+    "empty_search": {
+      "url": "https://images.unsplash.com/photo-1659653815329-b1e301d66bbd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwZW1wdHklMjBkb2N1bWVudCUyMGJveHxlbnwwfHx8fDE3ODI3NjEzMzF8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Minimalist empty document box for no results state"
+    }
+  },
+  "haptics": {
+    "events": {
+      "search_focus": "light",
+      "filter_chip_toggle": "medium",
+      "file_open": "heavy",
+      "favorite_toggle": "success",
+      "rebuild_index_complete": "success"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the Dark-First palette default. Light mode is supported via the 'light_mode_overrides' object but Dark is default.",
+    "Never use indigo, violet, blue, or purple in any form. The primary brand accent is an Ember / Warm Rust (#FF6B4A).",
+    "The Search Bar component MUST use 'expo-blur' and remain sticky at the top when scrolling through the Home or Search Results lists.",
+    "Implement the File Details screen using '@gorhom/bottom-sheet' rather than a standard full-screen push to maintain contextual awareness of the search results.",
+    "Ensure the 'OCR Snippet' in the File Card highlights the matched search query using the brandPrimary color, keeping text clamped to 1 line.",
+    "Filter chips must switch visually between an inactive (surfaceTertiary) and active (surfaceInverse) state.",
+    "No emojis in the UI. Use 'Feather' icons (the closest standard expo equivalent to Lucide).",
+    "Wire up haptics for chip toggles and search focus as specified."
+  ]
+}
