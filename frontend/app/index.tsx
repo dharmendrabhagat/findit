@@ -1,30 +1,24 @@
-import { Text, View, StyleSheet, Image } from "react-native";
+/** Entry redirect — routes to onboarding or home based on persisted flag. */
+import { Redirect } from "expo-router";
+import React from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
-const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { useStore, useTheme } from "@/src/services/store";
 
 export default function Index() {
-  console.log(EXPO_PUBLIC_BACKEND_URL, "EXPO_PUBLIC_BACKEND_URL");
+  const { ready, state } = useStore();
+  const { palette } = useTheme();
 
-  return (
-    <View style={styles.container}>
-      <Image
-        source={require("../assets/images/app-image.png")}
-        style={styles.image}
-      />
-    </View>
-  );
+  if (!ready) {
+    return (
+      <View style={[styles.wrap, { backgroundColor: palette.surface }]}>
+        <ActivityIndicator color={palette.brandPrimary} />
+      </View>
+    );
+  }
+  return <Redirect href={state.onboarded ? "/home" : "/onboarding"} />;
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0c0c0c",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "contain",
-  },
+  wrap: { flex: 1, alignItems: "center", justifyContent: "center" },
 });
