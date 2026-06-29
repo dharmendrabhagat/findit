@@ -1,0 +1,137 @@
+name: Build Android APK
+
+# Builds an installable Android APK for FindIt on every push to main /
+# master, and on manual dispatch. The APK is uploaded as a workflow
+# artifact AND committed back to the repo under `builds/android/`.
+#
+# This workflow uses Expo's Continuous Native Generation (`expo prebuild`)
+# so you do NOT need to keep the `android/` folder in source control.
+#
+# Output:
+#   builds/android/FindIt-<timestamp>-<sha>.apk   (history)
+#   builds/android/FindIt-latest.apk              (always latest build)
+#
+# Build type: `assembleDebug` — the APK is auto-signed with the standard
+# Android debug keystore so it installs on any phone via sideload.
+# Switch to `assembleRelease` once you've configured a release keystore.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    # Don't re-trigger when the workflow commits the APK back.
+    paths-ignore:
+      - "builds/**"
+      - "**/*.md"
+
+# Required so the workflow can commit the built APK back to the repo.
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+
+    env:
+      WORKING_DIR: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Needed by stefanzweifel/git-auto-commit-action so it can push.
+          fetch-depth: 0
+          # Use the default GITHUB_TOKEN for the auto-commit step.
+          persist-credentials: true
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: yarn
+          cache-dependency-path: ${{ env.WORKING_DIR }}/yarn.lock
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-34 build-tools;34.0.0"
+
+      - name: Install JS dependencies
+        working-directory: ${{ env.WORKING_DIR }}
+        run: yarn install --frozen-lockfile
+
+      - name: Expo prebuild (generate android/ folder)
+        working-directory: ${{ env.WORKING_DIR }}
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('frontend/android/**/*.gradle*', 'frontend/android/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Make gradlew executable
+        working-directory: ${{ env.WORKING_DIR }}/android
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        working-directory: ${{ env.WORKING_DIR }}/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Locate built APK
+        id: locate
+        run: |
+          set -e
+          APK_PATH=$(find "${{ env.WORKING_DIR }}/android/app/build/outputs/apk" -name "*.apk" | head -1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::No APK produced"
+            exit 1
+          fi
+          echo "Found APK at: $APK_PATH"
+          ls -la "$APK_PATH"
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FindIt-android-${{ github.sha }}
+          path: ${{ steps.locate.outputs.apk_path }}
+          retention-days: 30
+
+      - name: Copy APK into builds/ folder
+        run: |
+          set -e
+          mkdir -p builds/android
+          TIMESTAMP=$(date -u +%Y%m%d-%H%M%S)
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          cp "${{ steps.locate.outputs.apk_path }}" "builds/android/FindIt-${TIMESTAMP}-${SHORT_SHA}.apk"
+          cp "${{ steps.locate.outputs.apk_path }}" "builds/android/FindIt-latest.apk"
+          ls -la builds/android/
+
+      - name: Commit APK back to repo
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "ci(android): build APK ${{ github.sha }}"
+          file_pattern: "builds/android/*.apk"
+          commit_user_name: "github-actions[bot]"
+          commit_user_email: "41898282+github-actions[bot]@users.noreply.github.com"
+          commit_author: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          skip_dirty_check: false
+          skip_fetch: false
