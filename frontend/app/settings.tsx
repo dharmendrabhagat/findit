@@ -24,8 +24,16 @@ import { ThemeMode } from "@/src/theme";
 export default function Settings() {
   const { palette } = useTheme();
   const router = useRouter();
-  const { state, setThemeMode, setOcrEnabled, rebuildIndex, rebuilding, files } =
-    useStore();
+  const {
+    state,
+    setThemeMode,
+    setOcrEnabled,
+    rebuildIndex,
+    rebuilding,
+    files,
+    purgeAllData,
+    restoreFile,
+  } = useStore();
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -126,22 +134,108 @@ export default function Settings() {
             />
             <NavRow
               icon="upload-cloud"
-              label="Restore backup"
-              onPress={() => showToast("Nothing to restore")}
+              label={
+                state.deletedIds.length > 0
+                  ? `Restore ${state.deletedIds.length} deleted`
+                  : "Restore backup"
+              }
+              onPress={() => {
+                if (state.deletedIds.length === 0) {
+                  showToast("Nothing to restore");
+                  return;
+                }
+                const ids = [...state.deletedIds];
+                ids.forEach((id) => restoreFile(id));
+                showToast(`Restored ${ids.length} file${ids.length === 1 ? "" : "s"}`);
+              }}
               testID="settings-restore"
               last
             />
           </Group>
 
+          {/* Privacy & Security */}
+          <SectionHeader title="Privacy & Security" />
+          <View
+            style={[
+              styles.privacyCard,
+              {
+                backgroundColor: palette.surfaceSecondary,
+                borderColor: palette.divider,
+              },
+            ]}
+          >
+            <View style={styles.privacyHeader}>
+              <View
+                style={[
+                  styles.privacyBadge,
+                  { backgroundColor: palette.success + "22" },
+                ]}
+              >
+                <Feather name="shield" size={16} color={palette.success} />
+              </View>
+              <Text
+                style={[styles.privacyTitle, { color: palette.onSurface }]}
+              >
+                Your data never leaves this device
+              </Text>
+            </View>
+            <PrivacyRow
+              icon="wifi-off"
+              label="No network calls"
+              value="Offline only"
+            />
+            <PrivacyRow
+              icon="lock"
+              label="Storage location"
+              value="App sandbox"
+            />
+            <PrivacyRow
+              icon="user-x"
+              label="Account / login"
+              value="None"
+            />
+            <PrivacyRow
+              icon="bar-chart-2"
+              label="Analytics / tracking"
+              value="None"
+            />
+            <PrivacyRow
+              icon="key"
+              label="Permissions"
+              value="None requested"
+            />
+            <PrivacyRow
+              icon="hard-drive"
+              label="Items in index"
+              value={`${files.length} files`}
+              last
+            />
+          </View>
+
+          <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
+            <Pressable
+              testID="settings-purge"
+              onPress={async () => {
+                await purgeAllData();
+                showToast("All FindIt data cleared from device");
+              }}
+              style={[
+                styles.dangerBtn,
+                {
+                  backgroundColor: palette.surfaceSecondary,
+                  borderColor: palette.error + "55",
+                },
+              ]}
+            >
+              <Feather name="trash-2" size={16} color={palette.error} />
+              <Text style={[styles.dangerText, { color: palette.error }]}>
+                Clear all FindIt data
+              </Text>
+            </Pressable>
+          </View>
+
           <SectionHeader title="About" />
           <Group>
-            <NavRow
-              icon="shield"
-              label="Privacy"
-              value="Offline · No tracking"
-              onPress={() => showToast("FindIt is 100% offline")}
-              testID="settings-privacy"
-            />
             <NavRow
               icon="info"
               label="Version"
@@ -312,6 +406,43 @@ const ThemeRow: React.FC<{
   );
 };
 
+const PrivacyRow: React.FC<{
+  icon: string;
+  label: string;
+  value: string;
+  last?: boolean;
+}> = ({ icon, label, value, last }) => {
+  const { palette } = useTheme();
+  return (
+    <View
+      style={[
+        styles.privacyRow,
+        !last && {
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderColor: palette.divider,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.privacyIcon,
+          { backgroundColor: palette.surfaceTertiary },
+        ]}
+      >
+        <Feather name={icon as never} size={14} color={palette.onSurfaceSecondary} />
+      </View>
+      <Text style={[styles.privacyLabel, { color: palette.onSurface, flex: 1 }]}>
+        {label}
+      </Text>
+      <Text
+        style={[styles.privacyValue, { color: palette.onSurfaceSecondary }]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   header: {
@@ -362,4 +493,51 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderRadius: radius.pill,
   },
+  privacyCard: {
+    marginHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  privacyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  privacyBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  privacyTitle: { ...typography.body, fontWeight: "600", flex: 1 },
+  privacyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: spacing.sm,
+    gap: spacing.md,
+  },
+  privacyIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  privacyLabel: { ...typography.caption },
+  privacyValue: { ...typography.small, fontWeight: "600" },
+  dangerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    gap: spacing.sm,
+  },
+  dangerText: { ...typography.caption, fontWeight: "600" },
 });

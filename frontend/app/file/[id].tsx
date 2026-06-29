@@ -3,7 +3,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -24,6 +24,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ActionItem, ActionSheet } from "@/src/components/ActionSheet";
 import { TagPill } from "@/src/components/TagPill";
 import { formatBytes } from "@/src/services/search";
 import { useStore, useTheme } from "@/src/services/store";
@@ -35,14 +36,67 @@ import {
   labelForKind,
 } from "@/src/utils/file";
 
+// Suggest the next tag to apply to a file based on common tag pool,
+// preferring a tag that isn't already on the file.
+const TAG_POOL = [
+  "important",
+  "work",
+  "personal",
+  "review",
+  "archive",
+  "todo",
+  "shared",
+];
+const nextSuggestedTag = (existing: string[]): string => {
+  const lower = existing.map((t) => t.toLowerCase());
+  for (const t of TAG_POOL) {
+    if (!lower.includes(t)) return t;
+  }
+  return `tag-${existing.length + 1}`;
+};
+
 export default function FileDetails() {
   const { palette } = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { files, state, toggleFavorite, togglePin } = useStore();
+  const {
+    files,
+    state,
+    toggleFavorite,
+    togglePin,
+    deleteFile,
+    restoreFile,
+    addTagToFile,
+    removeTagFromFile,
+  } = useStore();
 
   const file = files.find((f) => f.id === id);
   const [toast, setToast] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const undoRef = useRef<(() => void) | null>(null);
+
+  // Shimmer sweep across the preview — declared at the top so hooks
+  // order is stable regardless of file existence.
+  const shimmer = useSharedValue(0);
+  useEffect(() => {
+    shimmer.value = withRepeat(
+      withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      false,
+    );
+  }, [shimmer]);
+  const shimmerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -160 + shimmer.value * 520 }],
+    opacity: 0.15 + shimmer.value * 0.25,
+  }));
+
+  const showToast = (msg: string) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+      () => {},
+    );
+    setToast(msg);
+    setTimeout(() => setToast(null), 1600);
+  };
 
   if (!file) {
     return (
@@ -93,26 +147,98 @@ export default function FileDetails() {
   };
   const previewGradient = gradientFor();
 
-  // Shimmer sweep across the preview
-  const shimmer = useSharedValue(0);
-  useEffect(() => {
-    shimmer.value = withRepeat(
-      withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      false,
-    );
-  }, [shimmer]);
-  const shimmerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -160 + shimmer.value * 520 }],
-    opacity: 0.15 + shimmer.value * 0.25,
-  }));
+  const copyPath = () => {
+    // No clipboard API call (offline) — show path so user can read it.
+    showToast(`Path: ${file.folder}/${file.name}`);
+  };
 
-  const showToast = (msg: string) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+  const handleDelete = () => {
+    const fileId = file.id;
+    const name = file.name;
+    deleteFile(fileId);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
       () => {},
     );
-    setToast(msg);
-    setTimeout(() => setToast(null), 1600);
+    setToast(`Deleted "${name}". Tap to undo.`);
+    // Allow undo within 4 seconds
+    const t = setTimeout(() => setToast(null), 4000);
+    // store undo handler on the toast via setting it as a closure variable
+    undoRef.current = () => {
+      clearTimeout(t);
+      restoreFile(fileId);
+      setToast("Restored");
+      setTimeout(() => setToast(null), 1400);
+    };
+  };
+
+  const buildActions = (): ActionItem[] => {
+    if (!file) return [];
+    return [
+      {
+        key: "copy-path",
+        icon: "link-2",
+        label: "Copy path",
+        onPress: copyPath,
+        testID: "action-copy-path",
+      },
+      {
+        key: "fav",
+        icon: "star",
+        label: fav ? "Remove from favorites" : "Add to favorites",
+        onPress: () => {
+          toggleFavorite(file.id);
+          showToast(fav ? "Removed from favorites" : "Added to favorites");
+        },
+        testID: "action-favorite",
+      },
+      {
+        key: "pin",
+        icon: "bookmark",
+        label: pinned ? "Unpin from Home" : "Pin to Home",
+        onPress: () => {
+          togglePin(file.id);
+          showToast(pinned ? "Unpinned" : "Pinned to Home");
+        },
+        testID: "action-pin",
+      },
+      {
+        key: "add-tag",
+        icon: "tag",
+        label: "Add a tag",
+        onPress: () => {
+          const next = nextSuggestedTag(file.tags);
+          addTagToFile(file.id, next);
+          showToast(`Tagged #${next}`);
+        },
+        testID: "action-add-tag",
+      },
+      {
+        key: "share",
+        icon: "share-2",
+        label: "Share",
+        onPress: () => showToast("Share sheet"),
+        testID: "action-share",
+      },
+      {
+        key: "rename",
+        icon: "edit-2",
+        label: "Rename",
+        onPress: () => showToast("Rename coming soon"),
+        testID: "action-rename",
+      },
+      {
+        key: "delete",
+        icon: "trash-2",
+        label: "Delete file",
+        destructive: true,
+        onPress: () => {
+          handleDelete();
+          // After delete, close detail screen — file no longer exists.
+          setTimeout(() => router.back(), 200);
+        },
+        testID: "action-delete",
+      },
+    ];
   };
 
   const text = file.ocrText || file.pdfText || "";
@@ -140,7 +266,7 @@ export default function FileDetails() {
           </Text>
           <Pressable
             testID="file-more-button"
-            onPress={() => showToast("More actions coming soon")}
+            onPress={() => setSheetOpen(true)}
             hitSlop={12}
             style={[
               styles.headerBtn,
@@ -301,9 +427,26 @@ export default function FileDetails() {
                 Tags
               </Text>
               <View style={styles.tagWrap}>
-                {file.tags.map((t) => (
-                  <TagPill key={t} label={t} />
-                ))}
+                {file.tags.map((t) => {
+                  const isUserAdded =
+                    (state.fileTagsOverride[file.id] || []).some(
+                      (x) => x.toLowerCase() === t.toLowerCase(),
+                    );
+                  return (
+                    <TagPill
+                      key={t}
+                      label={t}
+                      onPress={
+                        isUserAdded
+                          ? () => {
+                              removeTagFromFile(file.id, t);
+                              showToast(`Removed #${t}`);
+                            }
+                          : undefined
+                      }
+                    />
+                  );
+                })}
               </View>
             </View>
           ) : null}
@@ -312,7 +455,7 @@ export default function FileDetails() {
           <View style={{ gap: spacing.sm }}>
             <Pressable
               testID="file-action-rename"
-              onPress={() => showToast("Rename")}
+              onPress={() => showToast("Rename coming soon")}
               style={[
                 styles.bigBtn,
                 {
@@ -328,7 +471,10 @@ export default function FileDetails() {
             </Pressable>
             <Pressable
               testID="file-action-delete"
-              onPress={() => showToast("Deleted")}
+              onPress={() => {
+                handleDelete();
+                setTimeout(() => router.back(), 200);
+              }}
               style={[
                 styles.bigBtn,
                 {
@@ -345,6 +491,15 @@ export default function FileDetails() {
           </View>
         </ScrollView>
 
+        {/* Action Sheet */}
+        <ActionSheet
+          visible={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title={file.name}
+          subtitle={file.folder}
+          items={buildActions()}
+        />
+
         {toast ? (
           <Animated.View
             testID="action-toast"
@@ -357,9 +512,19 @@ export default function FileDetails() {
               },
             ]}
           >
-            <Text style={{ color: palette.onSurfaceInverse, fontWeight: "600" }}>
-              {toast}
-            </Text>
+            <Pressable
+              testID="toast-pressable"
+              onPress={() => {
+                if (undoRef.current) {
+                  undoRef.current();
+                  undoRef.current = null;
+                }
+              }}
+            >
+              <Text style={{ color: palette.onSurfaceInverse, fontWeight: "600" }}>
+                {toast}
+              </Text>
+            </Pressable>
           </Animated.View>
         ) : null}
       </SafeAreaView>

@@ -29,12 +29,15 @@ const DEFAULT_STATE: PersistedState = {
   pinnedIds: ["f1", "f3", "f9"], // resume + bike invoice + semester notes
   indexedFolders: DEFAULT_INDEXED_FOLDERS,
   customTags: ["Office", "College", "Travel", "Tax", "Medical", "Family", "AI", "Coding"],
+  deletedIds: [],
+  fileTagsOverride: {},
 };
 
 interface StoreCtx {
   ready: boolean;
   state: PersistedState;
-  files: FileItem[];
+  files: FileItem[]; // already excludes deleted files
+  allFiles: FileItem[]; // includes deleted (for restore screens)
   palette: Palette;
   setOnboarded: (v: boolean) => void;
   setThemeMode: (m: ThemeMode) => void;
@@ -46,9 +49,14 @@ interface StoreCtx {
   clearRecentSearches: () => void;
   addCustomTag: (t: string) => void;
   removeCustomTag: (t: string) => void;
+  addTagToFile: (id: string, tag: string) => void;
+  removeTagFromFile: (id: string, tag: string) => void;
   setIndexedFolders: (folders: string[]) => void;
   rebuildIndex: () => Promise<void>;
   rebuilding: boolean;
+  deleteFile: (id: string) => void;
+  restoreFile: (id: string) => void;
+  purgeAllData: () => Promise<void>;
 }
 
 const StoreContext = createContext<StoreCtx | undefined>(undefined);
@@ -153,13 +161,71 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     setRebuilding(false);
   }, []);
 
+  const deleteFile = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      deletedIds: s.deletedIds.includes(id) ? s.deletedIds : [...s.deletedIds, id],
+      favoriteIds: s.favoriteIds.filter((x) => x !== id),
+      pinnedIds: s.pinnedIds.filter((x) => x !== id),
+      recentlyOpenedIds: s.recentlyOpenedIds.filter((x) => x !== id),
+    }));
+  }, []);
+
+  const restoreFile = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      deletedIds: s.deletedIds.filter((x) => x !== id),
+    }));
+  }, []);
+
+  const addTagToFile = useCallback((id: string, tag: string) => {
+    const t = tag.trim();
+    if (!t) return;
+    setState((s) => {
+      const existing = s.fileTagsOverride[id] || [];
+      if (existing.some((x) => x.toLowerCase() === t.toLowerCase())) return s;
+      return {
+        ...s,
+        fileTagsOverride: { ...s.fileTagsOverride, [id]: [...existing, t] },
+      };
+    });
+  }, []);
+
+  const removeTagFromFile = useCallback((id: string, tag: string) => {
+    setState((s) => {
+      const existing = s.fileTagsOverride[id] || [];
+      const next = existing.filter((x) => x.toLowerCase() !== tag.toLowerCase());
+      const updated = { ...s.fileTagsOverride };
+      if (next.length === 0) delete updated[id];
+      else updated[id] = next;
+      return { ...s, fileTagsOverride: updated };
+    });
+  }, []);
+
+  const purgeAllData = useCallback(async () => {
+    await AsyncStorage.removeItem(STORAGE_KEY);
+    setState(DEFAULT_STATE);
+  }, []);
+
   const palette = useMemo(() => getPalette(state.themeMode), [state.themeMode]);
+
+  // Apply user tag overrides + filter deleted files
+  const visibleFiles = useMemo(
+    () =>
+      SEED_FILES.filter((f) => !state.deletedIds.includes(f.id)).map((f) => {
+        const extra = state.fileTagsOverride[f.id];
+        if (!extra || extra.length === 0) return f;
+        return { ...f, tags: Array.from(new Set([...f.tags, ...extra])) };
+      }),
+    [state.deletedIds, state.fileTagsOverride],
+  );
 
   const value = useMemo<StoreCtx>(
     () => ({
       ready,
       state,
-      files: SEED_FILES,
+      files: visibleFiles,
+      allFiles: SEED_FILES,
       palette,
       setOnboarded: (v) => update({ onboarded: v }),
       setThemeMode: (m) => update({ themeMode: m }),
@@ -171,13 +237,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       clearRecentSearches,
       addCustomTag,
       removeCustomTag,
+      addTagToFile,
+      removeTagFromFile,
       setIndexedFolders: (folders) => update({ indexedFolders: folders }),
       rebuildIndex,
       rebuilding,
+      deleteFile,
+      restoreFile,
+      purgeAllData,
     }),
     [
       ready,
       state,
+      visibleFiles,
       palette,
       update,
       toggleFavorite,
@@ -187,8 +259,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
       clearRecentSearches,
       addCustomTag,
       removeCustomTag,
+      addTagToFile,
+      removeTagFromFile,
       rebuildIndex,
       rebuilding,
+      deleteFile,
+      restoreFile,
+      purgeAllData,
     ],
   );
 

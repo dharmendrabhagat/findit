@@ -11,13 +11,8 @@ import {
   View,
 } from "react-native";
 import Animated, {
-  Easing,
   FadeInDown,
   FadeInUp,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -36,20 +31,6 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { files, state, clearRecentSearches } = useStore();
-
-  // Pulsing glow around the search bar
-  const glow = useSharedValue(0.6);
-  React.useEffect(() => {
-    glow.value = withRepeat(
-      withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true,
-    );
-  }, [glow]);
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: 0.25 + glow.value * 0.35,
-    transform: [{ scale: 0.96 + glow.value * 0.06 }],
-  }));
 
   const collectionsWithCount = useMemo(
     () =>
@@ -129,14 +110,6 @@ export default function Home() {
           entering={FadeInUp.duration(500).delay(120)}
           style={styles.searchWrap}
         >
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.searchGlow,
-              { backgroundColor: palette.brandPrimary },
-              glowStyle,
-            ]}
-          />
           <Pressable
             testID="home-search-trigger"
             onPress={() => goSearch("")}
@@ -276,14 +249,6 @@ const styles = StyleSheet.create({
   searchWrap: {
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.md,
-  },
-  searchGlow: {
-    position: "absolute",
-    top: 6,
-    left: spacing.lg + 6,
-    right: spacing.lg + 6,
-    bottom: -2,
-    borderRadius: 999,
   },
   chipRow: {
     paddingHorizontal: spacing.lg,

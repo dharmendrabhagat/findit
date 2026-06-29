@@ -69,4 +69,6 @@ export interface PersistedState {
   pinnedIds: string[];
   indexedFolders: string[];
   customTags: string[];
+  deletedIds: string[]; // files the user has removed
+  fileTagsOverride: Record<string, string[]>; // user-added tags per file id
 }

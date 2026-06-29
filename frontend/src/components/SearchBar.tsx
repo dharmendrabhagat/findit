@@ -1,4 +1,4 @@
-/** Frosted, pill-shaped global search bar. */
+/** Frosted, pill-shaped global search bar — true glass aesthetic. */
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import React from "react";
@@ -34,23 +34,42 @@ export const SearchBar: React.FC<Props> = ({
 }) => {
   const { palette, mode } = useTheme();
 
+  // Glass surface tinted to current theme — works across iOS/Android/Web.
+  const tintedBg =
+    mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(10,10,10,0.04)";
+  const borderTint =
+    mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(10,10,10,0.08)";
+  const iconColor = palette.onSurfaceSecondary;
+
   return (
     <View
       style={[
         styles.wrap,
         {
-          backgroundColor:
-            Platform.OS === "android" ? palette.surfaceSecondary : "transparent",
-          borderColor: palette.border,
+          backgroundColor: tintedBg,
+          borderColor: borderTint,
         },
       ]}
     >
-      <BlurView
-        intensity={Platform.OS === "ios" ? 60 : 0}
-        tint={mode === "dark" ? "dark" : "light"}
-        style={StyleSheet.absoluteFill}
-      />
-      <Feather name="search" size={18} color={palette.onSurfaceSecondary} />
+      {Platform.OS === "ios" ? (
+        <BlurView
+          intensity={50}
+          tint={mode === "dark" ? "dark" : "light"}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+      <View
+        style={[
+          styles.iconBubble,
+          {
+            backgroundColor:
+              mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(10,10,10,0.05)",
+            borderColor: borderTint,
+          },
+        ]}
+      >
+        <Feather name="search" size={16} color={iconColor} />
+      </View>
       <TextInput
         testID="global-search-input"
         value={value}
@@ -74,10 +93,15 @@ export const SearchBar: React.FC<Props> = ({
           hitSlop={12}
           style={[
             styles.clearBtn,
-            { backgroundColor: palette.surfaceTertiary },
+            {
+              backgroundColor:
+                mode === "dark"
+                  ? "rgba(255,255,255,0.12)"
+                  : "rgba(10,10,10,0.08)",
+            },
           ]}
         >
-          <Feather name="x" size={14} color={palette.onSurfaceSecondary} />
+          <Feather name="x" size={14} color={iconColor} />
         </Pressable>
       ) : rightAction ? (
         <Pressable
@@ -86,14 +110,15 @@ export const SearchBar: React.FC<Props> = ({
           hitSlop={12}
           style={[
             styles.clearBtn,
-            { backgroundColor: palette.surfaceTertiary },
+            {
+              backgroundColor:
+                mode === "dark"
+                  ? "rgba(255,255,255,0.12)"
+                  : "rgba(10,10,10,0.08)",
+            },
           ]}
         >
-          <Feather
-            name={rightAction.icon as never}
-            size={14}
-            color={palette.onSurfaceSecondary}
-          />
+          <Feather name={rightAction.icon as never} size={14} color={iconColor} />
         </Pressable>
       ) : null}
     </View>
@@ -104,12 +129,21 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    height: 52,
+    paddingLeft: spacing.sm,
+    paddingRight: spacing.md,
+    height: 54,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     overflow: "hidden",
     gap: spacing.md,
+  },
+  iconBubble: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
   },
   input: {
     flex: 1,
@@ -117,9 +151,9 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   clearBtn: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
