@@ -1,8 +1,9 @@
 /** File details modal — preview, metadata, actions, tags. */
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -11,17 +12,22 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  Easing,
   FadeInDown,
   SlideInDown,
   SlideOutDown,
   ZoomIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { TagPill } from "@/src/components/TagPill";
 import { formatBytes } from "@/src/services/search";
 import { useStore, useTheme } from "@/src/services/store";
-import { radius, spacing, typography } from "@/src/theme";
+import { brandAccents, radius, spacing, typography } from "@/src/theme";
 import {
   accentForKind,
   formatRelative,
@@ -63,6 +69,43 @@ export default function FileDetails() {
   const fav = state.favoriteIds.includes(file.id);
   const pinned = state.pinnedIds.includes(file.id);
   const accent = accentForKind(file.kind);
+
+  // Pick a complementary gradient based on kind
+  const gradientFor = (): [string, string, string] => {
+    switch (file.kind) {
+      case "pdf":
+        return [brandAccents.ember, brandAccents.rose, brandAccents.magenta];
+      case "image":
+        return [brandAccents.teal, brandAccents.cyan, brandAccents.violet];
+      case "screenshot":
+        return [brandAccents.gold, brandAccents.ember, brandAccents.magenta];
+      case "document":
+        return [brandAccents.indigo, brandAccents.violet, brandAccents.cyan];
+      case "markdown":
+        return [brandAccents.violet, brandAccents.magenta, brandAccents.rose];
+      case "spreadsheet":
+        return [brandAccents.teal, brandAccents.cyan, brandAccents.gold];
+      case "presentation":
+        return [brandAccents.ember, brandAccents.gold, brandAccents.amber];
+      default:
+        return [accent, accent, accent];
+    }
+  };
+  const previewGradient = gradientFor();
+
+  // Shimmer sweep across the preview
+  const shimmer = useSharedValue(0);
+  useEffect(() => {
+    shimmer.value = withRepeat(
+      withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      false,
+    );
+  }, [shimmer]);
+  const shimmerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -160 + shimmer.value * 520 }],
+    opacity: 0.15 + shimmer.value * 0.25,
+  }));
 
   const showToast = (msg: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
@@ -117,16 +160,39 @@ export default function FileDetails() {
             entering={ZoomIn.springify().damping(12).delay(60)}
             style={[
               styles.preview,
-              {
-                backgroundColor: accent + "18",
-                borderColor: accent + "33",
-              },
+              { borderColor: previewGradient[1] + "55" },
             ]}
           >
-            <Feather name={iconForKind(file.kind) as never} size={72} color={accent} />
-            <Text style={[styles.previewLabel, { color: accent }]}>
-              {labelForKind(file.kind).toUpperCase()}
-            </Text>
+            <LinearGradient
+              colors={previewGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            {/* Frosted overlay for subtle depth */}
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: "rgba(0,0,0,0.18)" },
+              ]}
+            />
+            {/* Animated shimmer sweep */}
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.shimmer, shimmerStyle]}
+            />
+            <View style={styles.previewInner}>
+              <View style={styles.previewIconRing}>
+                <Feather
+                  name={iconForKind(file.kind) as never}
+                  size={64}
+                  color="#fff"
+                />
+              </View>
+              <Text style={styles.previewLabel}>
+                {labelForKind(file.kind).toUpperCase()}
+              </Text>
+            </View>
           </Animated.View>
 
           {/* Name */}
@@ -387,14 +453,41 @@ const styles = StyleSheet.create({
   },
   headerTitle: { ...typography.caption, fontWeight: "600" },
   preview: {
-    height: 220,
+    height: 240,
     borderRadius: radius.lg,
     borderWidth: 1,
+    overflow: "hidden",
+  },
+  previewInner: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  previewLabel: { ...typography.small, fontWeight: "700", letterSpacing: 2 },
+  previewIconRing: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+  },
+  shimmer: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 120,
+    backgroundColor: "rgba(255,255,255,0.6)",
+    transform: [{ skewX: "-18deg" }],
+  },
+  previewLabel: {
+    ...typography.small,
+    fontWeight: "700",
+    letterSpacing: 2,
+    color: "#fff",
+  },
   name: { ...typography.title },
   folder: { ...typography.bodyRegular, marginTop: 4 },
   actions: { flexDirection: "row", gap: spacing.sm },

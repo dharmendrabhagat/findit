@@ -10,11 +10,18 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeInUp,
+  ZoomIn,
+} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DEFAULT_INDEXED_FOLDERS } from "@/src/data/seed";
 import { useStore, useTheme } from "@/src/services/store";
-import { radius, spacing, typography } from "@/src/theme";
+import { brandAccents, radius, spacing, typography } from "@/src/theme";
+import { AuroraBackground } from "@/src/components/AuroraBackground";
 
 export default function Onboarding() {
   const { palette } = useTheme();
@@ -39,9 +46,19 @@ export default function Onboarding() {
   if (step === "welcome") {
     return (
       <View style={[styles.wrap, { backgroundColor: palette.surface }]}>
+        <AuroraBackground
+          intensity="vivid"
+          height={520}
+          colors={[
+            brandAccents.ember,
+            brandAccents.magenta,
+            brandAccents.violet,
+            brandAccents.gold,
+          ]}
+        />
         <LinearGradient
-          colors={[palette.brandPrimary + "55", "transparent"]}
-          style={styles.gradientTop}
+          colors={["transparent", palette.surface]}
+          style={styles.bottomScrim}
           pointerEvents="none"
         />
         <SafeAreaView style={styles.welcomeContent} edges={["top", "bottom"]}>
@@ -265,6 +282,13 @@ const Feature: React.FC<{ icon: string; title: string; body: string }> = ({
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   gradientTop: { position: "absolute", top: 0, left: 0, right: 0, height: 320 },
+  bottomScrim: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 280,
+    height: 280,
+  },
   welcomeContent: {
     flex: 1,
     paddingHorizontal: spacing.xl,

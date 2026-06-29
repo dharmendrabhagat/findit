@@ -10,16 +10,25 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeInDown,
+  FadeInUp,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AuroraBackground } from "@/src/components/AuroraBackground";
 import { CollectionTile } from "@/src/components/CollectionTile";
 import { FileCard } from "@/src/components/FileCard";
 import { SearchBar } from "@/src/components/SearchBar";
 import { SectionHeader } from "@/src/components/SectionHeader";
 import { COLLECTIONS } from "@/src/constants/collections";
 import { useStore, useTheme } from "@/src/services/store";
-import { radius, spacing, typography } from "@/src/theme";
+import { brandAccents, radius, spacing, typography } from "@/src/theme";
 import { sortByRecent } from "@/src/utils/file";
 
 export default function Home() {
@@ -27,6 +36,20 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { files, state, clearRecentSearches } = useStore();
+
+  // Pulsing glow around the search bar
+  const glow = useSharedValue(0.6);
+  React.useEffect(() => {
+    glow.value = withRepeat(
+      withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true,
+    );
+  }, [glow]);
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: 0.25 + glow.value * 0.35,
+    transform: [{ scale: 0.96 + glow.value * 0.06 }],
+  }));
 
   const collectionsWithCount = useMemo(
     () =>
@@ -61,6 +84,16 @@ export default function Home() {
 
   return (
     <View style={[styles.wrap, { backgroundColor: palette.surface }]}>
+      <AuroraBackground
+        intensity="subtle"
+        height={420}
+        colors={[
+          brandAccents.ember,
+          brandAccents.violet,
+          brandAccents.cyan,
+          brandAccents.magenta,
+        ]}
+      />
       <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
         {/* Header */}
         <Animated.View
@@ -96,6 +129,14 @@ export default function Home() {
           entering={FadeInUp.duration(500).delay(120)}
           style={styles.searchWrap}
         >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.searchGlow,
+              { backgroundColor: palette.brandPrimary },
+              glowStyle,
+            ]}
+          />
           <Pressable
             testID="home-search-trigger"
             onPress={() => goSearch("")}
@@ -180,6 +221,7 @@ export default function Home() {
                   label={item.label}
                   icon={item.icon}
                   accent={item.accent}
+                  gradient={item.gradient}
                   count={item.count}
                 />
               </Animated.View>
@@ -231,7 +273,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: StyleSheet.hairlineWidth,
   },
-  searchWrap: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  searchWrap: {
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  searchGlow: {
+    position: "absolute",
+    top: 6,
+    left: spacing.lg + 6,
+    right: spacing.lg + 6,
+    bottom: -2,
+    borderRadius: 999,
+  },
   chipRow: {
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,

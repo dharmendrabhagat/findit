@@ -59,6 +59,23 @@ export const spacing = {
   xxxl: 48,
 };
 
+/**
+ * Brand-safe accent palette used for aurora blobs, collection tints
+ * and gradient hero washes. The primary brand stays Ember (#FF6B4A);
+ * these are secondary spectrum colors only.
+ */
+export const brandAccents = {
+  ember: "#FF6B4A",
+  amber: "#FBBF24",
+  gold: "#F59E0B",
+  cyan: "#5EEAD4",
+  teal: "#2DD4BF",
+  violet: "#A78BFA",
+  magenta: "#F472B6",
+  indigo: "#818CF8",
+  rose: "#FB7185",
+};
+
 export const radius = {
   sm: 8,
   md: 12,
