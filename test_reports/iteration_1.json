@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only regression smoke test for FindIt (Expo web preview) after the GitHub Actions YAML-only change. All requested flows pass: onboarding (Get Started -> folder picker -> Start Indexing) reaches /home; home renders all 10 Smart Collections plus Pinned/Recently Opened sections; search trigger navigates to /search; typing 'bike' returns exactly 3 results (bike_invoice_final.pdf, bike_insurance_2026.pdf, goa_trip_itinerary.pdf) matching the expected count; tapping a result opens /file/f3 with full metadata, action row (Open/Share/Star/Pinned), and three-dot more button; the more button opens the ActionSheet containing all 7 actions (Copy path, Add to favorites, Unpin from Home, Add a tag, Share, Rename, Delete file in red) plus Cancel; Settings shows the 'Privacy & Security' section and the 'Clear all FindIt data' (settings-purge) button; Light theme switch works and the UI re-renders to a light palette. No red-screen, no JS exceptions captured. Only a benign React Native Web deprecation warning observed: 'props.pointerEvents is deprecated. Use style.pointerEvents'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "react-native-web", "issue": "Deprecation warning in console: 'props.pointerEvents is deprecated. Use style.pointerEvents'. Likely originates from a library (Animated/Reanimated or Pressable). Non-blocking but should be tracked. Reference: surfaced on home/onboarding load."}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "No code action required for this regression — the YAML-only change in .github/workflows/build-apk.yml did not impact runtime app behavior. User must validate the GitHub Actions APK build on GitHub CI by re-pushing; that cannot be verified from this preview environment.",
+    "(Optional, low priority) Investigate source of the 'props.pointerEvents is deprecated' warning and migrate to style.pointerEvents to silence the console warning on RN Web."
+  ],
+  "critical_code_review_comments": [],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "100%"},
+  "seed_data_creation": "None. Used the app's built-in seeded fixture data (32 files indexed).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Onboarding has TWO steps and persists state in storage: (1) Tap 'Get Started' on welcome, then (2) tap 'Start Indexing (N)' on the folder picker to reach /home. Use page.keyboard.type after focusing [data-testid=global-search-input]; .fill on this RN-Web TextInput intermittently fails the is_visible check though the input is interactable. Typing 'bike' yields exactly 3 results (file IDs include f3 = bike_invoice_final.pdf). All required testIDs are present: home-search-trigger, global-search-input, search-result-count, file-card-*, file-name, file-more-button, action-copy-path/favorite/pin/add-tag/share/rename/delete, action-sheet-cancel, settings-purge, theme-light/dark.",
+  "rca_of_issue": "Not applicable — this was a regression smoke test, not a bug investigation. The originally reported issue ('No existing directories found containing cache-dependency-path=frontend/yarn.lock' in GitHub Actions) is a CI/YAML problem unrelated to runtime app code. Validation of that fix requires pushing to GitHub and running the workflow, which is outside this preview environment."
+}
